@@ -6,13 +6,19 @@ import { useParams } from 'next/navigation';
 import { Card, Message } from '@shared/design/ui';
 import { formatRupiah } from '@shared/format';
 import { RefreshCw } from '@shared/design/icons';
+import { api } from '@/lib/api';
+import type { PaymentMethodCode } from '@shared/api';
 import {
   Countdown,
   PaymentSkeleton,
   PaymentStatusBadge,
   STATUS_VIEW,
 } from '@/components/payment/PaymentBits';
-import { openSnapPayment } from '@/components/payment/snap';
+import { MethodPicker } from '@/components/payment/MethodPicker';
+import { QrisView } from '@/components/payment/QrisView';
+import { EwalletView } from '@/components/payment/EwalletView';
+import { VirtualAccountView } from '@/components/payment/VirtualAccountView';
+import { lastMethod, rememberMethod } from '@/components/payment/methods';
 import {
   isFinalStatus,
   usePaymentStatus,
@@ -25,6 +31,10 @@ import {
  * berarti pengguna yang berganti metode berpindah URL, dan tautan yang
  * sempat ia simpan menjadi salah.
  *
+ * Kanal dipilih di halaman ini, lalu di-charge lewat Core API Midtrans.
+ * Sebelumnya pemilihan diserahkan ke popup Snap; halaman kita hanya memuat
+ * satu tombol dan seluruh tampilannya milik Midtrans.
+ *
  * Status **selalu** dari server. Kembali dari aplikasi e-wallet tidak
  * membuktikan pembayaran, dan menandainya lunas berdasarkan itu berarti
  * mengirim barang atas transaksi yang belum tentu terjadi.
@@ -32,10 +42,31 @@ import {
 export default function PaymentPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const { data, loading, checking, error, refresh } = usePaymentStatus(orderId);
-  const [opening, setOpening] = useState(false);
+  const [channel, setChannel] = useState<PaymentMethodCode | null>(
+    lastMethod(),
+  );
+  const [charging, setCharging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const onExpire = useCallback(() => void refresh(), [refresh]);
+
+  const charge = useCallback(
+    async (pilihan: PaymentMethodCode) => {
+      if (charging) return;
+      setCharging(true);
+      setNotice(null);
+      try {
+        await api.chargePayment(orderId, pilihan);
+        rememberMethod(pilihan);
+        await refresh();
+      } catch (reason) {
+        setNotice((reason as Error).message);
+      } finally {
+        setCharging(false);
+      }
+    },
+    [charging, orderId, refresh],
+  );
 
   if (loading) return <PaymentSkeleton />;
 
@@ -63,39 +94,20 @@ export default function PaymentPage() {
 
   const view = STATUS_VIEW[data.status];
   const final = isFinalStatus(data.status);
-  const payment = data;
 
-  async function openPayment() {
-    if (opening) return;
-    setOpening(true);
-    setNotice(null);
-    try {
-      await openSnapPayment(payment, {
-        onSuccess: () => {
-          setOpening(false);
-          setNotice('Pembayaran selesai. Menunggu konfirmasi webhook Midtrans…');
-          void refresh();
-        },
-        onPending: () => {
-          setOpening(false);
-          setNotice('Pembayaran dibuat dan masih menunggu penyelesaian.');
-          void refresh();
-        },
-        onError: () => {
-          setOpening(false);
-          setNotice('Pembayaran belum berhasil. Anda dapat mencoba kembali.');
-          void refresh();
-        },
-        onClose: () => {
-          setOpening(false);
-          setNotice('Popup ditutup. Tagihan tetap dapat dilanjutkan sebelum kedaluwarsa.');
-        },
-      });
-    } catch (reason) {
-      setOpening(false);
-      setNotice((reason as Error).message);
-    }
-  }
+  /**
+   * Tampilan instruksi ditentukan dari isi jawaban Midtrans, bukan dari enum
+   * metode yang tersimpan. Transfer bank disimpan sebagai MIDTRANS karena
+   * belum punya nilai enum per bank, sehingga menebak dari enum akan
+   * menampilkan instruksi yang salah untuk VA.
+   */
+  const instruksi = data.qrCodeUrl
+    ? 'qris'
+    : data.deeplinkUrl
+      ? 'ewallet'
+      : data.vaNumber
+        ? 'va'
+        : null;
 
   return (
     <div className="kc-pay stack-md">
@@ -132,31 +144,46 @@ export default function PaymentPage() {
         )}
       </Card>
 
+      {/* Instruksi muncul setelah kanal di-charge dan Midtrans menjawab. */}
+      {!final && instruksi === 'qris' && <QrisView payment={data} />}
+      {!final && instruksi === 'ewallet' && <EwalletView payment={data} />}
+      {!final && instruksi === 'va' && <VirtualAccountView payment={data} />}
+
+      {/* Pemilihan kanal. Tetap ditampilkan setelah charge supaya pembeli
+          yang salah pilih dapat berpindah tanpa membatalkan pesanannya. */}
       {!final && (
         <Card className="stack-sm">
-          <div className="kc-snap-method">
-            <span className="kc-snap-method__mark" aria-hidden="true">S</span>
-            <span>
-              <strong>Midtrans Snap</strong>
-              <small>
-                Pilih metode dan selesaikan pembayaran melalui popup Sandbox
-                Midtrans tanpa meninggalkan halaman KOMIT.
-              </small>
-            </span>
-            <span className="kc-badge kc-badge--primary">SANDBOX</span>
-          </div>
-          <button
-            type="button"
-            className="kc-btn kc-btn--primary kc-btn--block"
-            disabled={opening || !data.snapToken}
-            onClick={() => void openPayment()}
-          >
-            {opening ? 'Membuka Midtrans…' : 'Lanjutkan Pembayaran'}
-          </button>
+          <p className="t-body-md">
+            {instruksi
+              ? 'Ingin berganti metode? Pilih di bawah ini.'
+              : 'Pilih metode pembayaran.'}
+          </p>
+          <MethodPicker
+            value={channel}
+            onChange={(code) => {
+              setChannel(code);
+              void charge(code);
+            }}
+            amount={data.grossAmount}
+          />
+          {channel && !instruksi && (
+            <button
+              type="button"
+              className="kc-btn kc-btn--primary kc-btn--block"
+              disabled={charging}
+              onClick={() => void charge(channel)}
+            >
+              {charging ? 'Menyiapkan pembayaran…' : 'Lanjutkan Pembayaran'}
+            </button>
+          )}
         </Card>
       )}
 
-      {notice && <p className="form-success" role="status">{notice}</p>}
+      {notice && (
+        <p className="form-error" role="status">
+          {notice}
+        </p>
+      )}
       {error && <p className="form-error">{error}</p>}
 
       <div className="stack-sm">

@@ -17,7 +17,6 @@ import {
 import { formatRupiah, shippingLabel, toRupiah } from '@shared/format';
 import { MapPin, Package } from '@shared/design/icons';
 import { groupBySeller } from '@/components/CartTab';
-import { openSnapPayment } from '@/components/payment/snap';
 import type { Address, Cart } from '@shared/api';
 
 /**
@@ -134,14 +133,12 @@ function CheckoutForm() {
         ...(selectedIds.length > 0 ? { cartItemIds: selectedIds } : {}),
       });
 
+      // Kanal pembayaran dipilih di halaman pembayaran kita sendiri, bukan
+      // di popup Snap. Checkout cukup menyerahkan pesanannya ke sana; charge
+      // Core API baru dipanggil setelah pembeli memilih kanal, sehingga
+      // tidak ada transaksi yang terbit untuk kanal yang tidak jadi dipakai.
       setStage('payment');
-      const payment = await api.createPayment(order.id);
-      await openSnapPayment(payment, {
-        onSuccess: () => router.replace(`/payment/${order.id}`),
-        onPending: () => router.replace(`/payment/${order.id}`),
-        onError: () => router.replace(`/payment/${order.id}`),
-        onClose: () => router.replace(`/payment/${order.id}`),
-      });
+      router.replace(`/payment/${order.id}`);
     } catch (e) {
       setError((e as Error).message);
       setSubmitting(false);

@@ -666,7 +666,8 @@
 .staff :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--st-primary); outline-offset: 3px; }
 .staff-segments { display: flex; gap: var(--sp-xs); padding: var(--sp-xs); margin-bottom: var(--sp-base); background: var(--st-divider); border-radius: var(--r-button); overflow-x: auto; }
 .staff-segments button { flex: 1; min-height: 44px; padding: var(--sp-sm) var(--sp-md); white-space: nowrap; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; color: var(--st-muted); }
-.staff-segments button[aria-pressed='true'] { background: var(--st-surface); color: var(--st-primary); box-shadow: var(--sh-soft); }
+.staff-segments button[aria-pressed='true'],
+.staff-segments button[aria-selected='true'] { background: var(--st-surface); color: var(--st-primary); box-shadow: var(--sh-soft); }
 .staff-feature-icon { width: 44px; height: 44px; display: inline-grid; place-items: center; flex: none; border-radius: var(--r-button); color: var(--st-primary); background: var(--primary-tint); }
 .staff-finance-hero { position: relative; padding: var(--sp-xl); }
 .staff-finance-hero .staff-feature-icon { margin-bottom: var(--sp-md); }

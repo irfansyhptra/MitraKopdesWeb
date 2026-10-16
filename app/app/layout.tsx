@@ -1,22 +1,16 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import { AppShell } from '@/components/AppShell';
 import './globals.css';
 
 /**
- * Font merek, disajikan sendiri oleh Next.
- *
- * Sebelum ini `font-family` menyebut 'Plus Jakarta Sans' tetapi tidak ada satu
- * pun `@font-face` maupun tautan yang memuatnya — `document.fonts` kosong dan
- * seluruh situs sebenarnya tampil dengan system-ui. Lewat `next/font`, berkas
- * fontnya ikut di-host sendiri (tidak ada permintaan ke domain Google), dan
- * Next menghitung `size-adjust`/`ascent-override` untuk font cadangannya
- * sehingga pertukaran font tidak menggeser tata letak.
+ * Font merek disimpan di repository agar build Preview tidak bergantung pada
+ * Google Fonts. `next/font/local` tetap melakukan preload dan self-hosting.
  */
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
+const jakarta = localFont({
+  src: '../fonts/PlusJakartaSans-latin.woff2',
   display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
+  weight: '400 800',
   variable: '--font-brand',
 });
 

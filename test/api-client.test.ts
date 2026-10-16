@@ -352,6 +352,29 @@ describe('paritas endpoint kurir', () => {
     );
     expect(fetchMock.mock.calls[1][1].method).toBe('PATCH');
   });
+
+  it('kurir melihat permintaan UMKM, mengambil tugas, lalu menandai pickup', async () => {
+    const fetchMock = withFetch(200, { success: true, data: [] });
+    await client().getAvailableCourierDeliveries();
+    await client().claimCourierDelivery('d1');
+    await client().pickUpCourierDelivery('d1');
+    await client().getCourierDeliveryHistory();
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://contoh.test/api/v1/courier/deliveries/available',
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://contoh.test/api/v1/courier/deliveries/d1/claim',
+    );
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST');
+    expect(fetchMock.mock.calls[2][0]).toBe(
+      'https://contoh.test/api/v1/courier/deliveries/d1/pick-up',
+    );
+    expect(fetchMock.mock.calls[2][1].method).toBe('PATCH');
+    expect(fetchMock.mock.calls[3][0]).toBe(
+      'https://contoh.test/api/v1/courier/deliveries/history',
+    );
+  });
 });
 
 describe('paritas etalase dan pengurus', () => {

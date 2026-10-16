@@ -12,7 +12,7 @@ import { MapPin, Package, ReceiptText, UserIcon } from '@shared/design/icons';
 const TABS = [
   { id: 'new', label: 'Baru', accepts: ['PENDING', 'PAID'] },
   { id: 'processing', label: 'Diproses', accepts: ['PROCESSING'] },
-  { id: 'ready', label: 'Siap Kirim', accepts: ['READY_FOR_DELIVERY'] },
+  { id: 'ready', label: 'Butuh Kurir', accepts: ['READY_FOR_DELIVERY'] },
   { id: 'history', label: 'Riwayat', accepts: ['DELIVERED', 'COMPLETED', 'CANCELLED'] },
 ] as const;
 
@@ -40,12 +40,18 @@ function SellerOrderCard({ order, onChanged }: { order: SellerOrder; onChanged: 
   const next = order.status === 'PENDING' || order.status === 'PAID'
     ? { status: 'PROCESSING', label: 'Proses pesanan' }
     : order.status === 'PROCESSING'
-      ? { status: 'READY_FOR_DELIVERY', label: 'Tandai siap dikirim' }
+      ? { status: 'READY_FOR_DELIVERY', label: 'Ajukan pengantaran' }
       : null;
   async function update() {
     if (!next || busy) return;
     setBusy(true);
-    try { await api.updateSellerOrderStatus(order.id, next.status); onChanged(); }
+    try {
+      await api.updateSellerOrderStatus(order.id, next.status);
+      onChanged();
+      if (next.status === 'READY_FOR_DELIVERY') {
+        window.alert('Permintaan pengantaran sudah tampil untuk kurir KOPDES.');
+      }
+    }
     catch (error) { window.alert((error as Error).message); setBusy(false); }
   }
   async function openChat(target: 'customer' | 'courier') {
@@ -62,7 +68,7 @@ function SellerOrderCard({ order, onChanged }: { order: SellerOrder; onChanged: 
       {order.items?.map((item) => <div key={item.id}><span><Package size={15} />{item.umkmProduct?.name ?? 'Produk UMKM'} ×{item.quantity}</span><strong>{formatRupiah(Number(item.price) * item.quantity)}</strong></div>)}
     </div>
     <div className="seller-order-total"><span>Total Pendapatan</span><strong>{formatRupiah(Number(order.totalAmount))}</strong></div>
-    <dl className="seller-order-detail"><div><dt>Pembayaran</dt><dd>{order.paymentMethod} · {order.paymentStatus}</dd></div>{order.delivery?.courier && <div><dt>Kurir</dt><dd>{order.delivery.courier.name}</dd></div>}</dl>
+    <dl className="seller-order-detail"><div><dt>Pembayaran</dt><dd>{order.paymentMethod} · {order.paymentStatus}</dd></div>{order.status === 'READY_FOR_DELIVERY' && !order.delivery?.courier && <div><dt>Pengantaran</dt><dd>Menunggu kurir KOPDES</dd></div>}{order.delivery?.courier && <div><dt>Kurir</dt><dd>{order.delivery.courier.name}</dd></div>}</dl>
     <div className="staff-actions"><button type="button" className="staff-btn staff-btn--ghost" disabled={busy} onClick={() => void openChat('customer')}>Chat Pembeli</button>{order.delivery?.courier && <button type="button" className="staff-btn staff-btn--ghost" disabled={busy} onClick={() => void openChat('courier')}>Chat Kurir</button>}{next && <button type="button" className="staff-btn" disabled={busy} onClick={() => void update()}>{busy ? 'Memperbarui…' : next.label}</button>}</div>
   </article>;
 }

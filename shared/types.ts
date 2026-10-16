@@ -907,24 +907,56 @@ export interface SellerOrder extends Order {
   } | null;
 }
 
-// Respons `/courier/deliveries` memuat item pesanan dan lokasi terakhir.
-export interface CourierDelivery extends AdminDelivery {
-  order?: (NonNullable<AdminDelivery['order']> & {
-    totalAmount?: number | string;
-    paymentMethod?: string;
-    paymentStatus?: string;
-    items?: Array<{
-      id: string;
-      quantity: number;
-      product?: { name: string } | null;
-      umkmProduct?: { name: string } | null;
-    }>;
-  }) | null;
-  locations?: Array<{
-    latitude: number;
-    longitude: number;
-    recordedAt: string;
+/** Tugas yang benar-benar dikirim endpoint `/courier/deliveries*`. */
+export interface CourierDelivery {
+  id: string;
+  status: DeliveryStatusWire;
+  acceptedAt?: string | null;
+  pickedUpAt?: string | null;
+  courierMarkedDeliveredAt?: string | null;
+  customerConfirmedAt?: string | null;
+  createdAt: string;
+  order: {
+    id: string;
+    status: string;
+    createdAt: string;
+    paymentMethod: string;
+    paymentStatus: string;
+    totalAmount: number;
+    shippingFee: number;
+    codAmount: number;
+  };
+  customer: { id: string; name: string; phone?: string | null };
+  destination: {
+    title?: string;
+    recipientName?: string;
+    phone?: string | null;
+    street: string;
+    city: string;
+    latitude?: number | null;
+    longitude?: number | null;
+  };
+  pickups: Array<{
+    id: string;
+    kind: 'KOPDES' | 'UMKM';
+    name: string;
+    address: string;
+    phone?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
   }>;
+  items: Array<{ name: string; variantName?: string | null; quantity: number }>;
+  itemCount: number;
+}
+
+export interface CourierDeliveryHistory {
+  deliveries: CourierDelivery[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
 }
 
 export type ChatChannel = 'MARKETPLACE' | 'DELIVERY' | 'GENERAL';

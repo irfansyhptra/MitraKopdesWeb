@@ -48,6 +48,7 @@ import type {
   Courier,
   DeliveryStatusWire,
   InventoryTransaction,
+  PaymentMethodCode,
   PaymentSnapshot,
   ApprovalResult,
   CreateKopdesDirectInput,
@@ -71,6 +72,7 @@ import type {
   SellerOrder,
   SellerStore,
   CourierDelivery,
+  CourierDeliveryHistory,
   AdminMitra,
   AdminUmkmProduct,
   ChatChannel,
@@ -869,8 +871,7 @@ export function createApiClient({
       }),
 
     // ── Pembayaran ──
-    // Yang dikirim hanya id pesanan. Kanal pembayaran dipilih di Snap;
-    // nominal, diskon, dan total
+    // Yang dikirim hanya id pesanan dan kanal. Nominal, diskon, dan total
     // dihitung ulang backend dari database; mengirimnya dari sini berarti
     // mengirim angka yang bisa diubah siapa pun lewat DevTools.
     createPayment: (orderId: string) =>
@@ -878,6 +879,18 @@ export function createApiClient({
         method: 'POST',
         body: JSON.stringify({ orderId }),
       }),
+    /**
+     * Charge satu kanal lewat Core API Midtrans.
+     *
+     * Dipakai halaman pembayaran kita sendiri: pembeli memilih kanal di
+     * situs ini, lalu backend mengembalikan QR, deeplink, atau nomor VA
+     * yang langsung ditampilkan. Nominal tetap tidak dikirim dari sini.
+     */
+    chargePayment: (orderId: string, channel: PaymentMethodCode) =>
+      request<PaymentSnapshot>(
+        `/payments/${encodeURIComponent(orderId)}/charge`,
+        { method: 'POST', body: JSON.stringify({ channel }) },
+      ),
     getPayment: (orderId: string) =>
       request<PaymentSnapshot>(`/payments/${encodeURIComponent(orderId)}`),
     /** Membaca status terakhir yang sudah disahkan webhook Midtrans. */
@@ -1067,6 +1080,22 @@ export function createApiClient({
     // ── Portal kurir ──
     getCourierDeliveries: () =>
       request<CourierDelivery[]>('/courier/deliveries'),
+    getCourierDeliveryHistory: () =>
+      request<CourierDeliveryHistory>('/courier/deliveries/history'),
+    getAvailableCourierDeliveries: () =>
+      request<CourierDelivery[]>('/courier/deliveries/available'),
+    claimCourierDelivery: (id: string) =>
+      request<CourierDelivery>(`/courier/deliveries/${encodeURIComponent(id)}/claim`, {
+        method: 'POST',
+      }),
+    acceptCourierDelivery: (id: string) =>
+      request<CourierDelivery>(`/courier/deliveries/${encodeURIComponent(id)}/accept`, {
+        method: 'PATCH',
+      }),
+    pickUpCourierDelivery: (id: string) =>
+      request<CourierDelivery>(`/courier/deliveries/${encodeURIComponent(id)}/pick-up`, {
+        method: 'PATCH',
+      }),
     markCourierDelivered: (id: string) =>
       request<CourierDelivery>(`/courier/deliveries/${encodeURIComponent(id)}/mark-delivered`, {
         method: 'PATCH',
@@ -1148,6 +1177,7 @@ export type {
   SellerOrder,
   SellerStore,
   CourierDelivery,
+  CourierDeliveryHistory,
   AdminMitra,
   AdminUmkmProduct,
   ChatChannel,
