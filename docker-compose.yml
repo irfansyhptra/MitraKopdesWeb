@@ -1,0 +1,75 @@
+# Website KOMIT — berkas yang dibaca Docker Manager / Compose di VPS.
+#
+# ───────────────────────────────────────────────────────────────────────────
+# HANYA APLIKASI, BUKAN LANDING
+# ───────────────────────────────────────────────────────────────────────────
+# `website/landing` memakai `output: 'export'`: hasilnya HTML, CSS, dan
+# gambar statis tanpa proses Node sama sekali. Menjalankannya di container
+# berarti menyalakan sebuah proses hanya untuk mengirim berkas yang Nginx
+# sudah bisa kirim sendiri. Landing dikirim ke /srv/komit/landing/ dan
+# disajikan langsung oleh Nginx.
+#
+# ───────────────────────────────────────────────────────────────────────────
+# NEXT_PUBLIC_API_URL DITANAM SAAT BUILD, BUKAN SAAT RUNTIME
+# ───────────────────────────────────────────────────────────────────────────
+# Next.js meng-inline setiap variabel NEXT_PUBLIC_* ke bundel JavaScript
+# yang dikirim ke peramban. Nilainya terkunci pada saat `npm run build`,
+# bukan saat container menyala.
+#
+# Akibatnya: mengubah alamat API MENUNTUT BUILD ULANG. Mengubahnya di
+# environment Docker Manager lalu restart container tidak mengubah apa pun,
+# dan ini salah satu kekeliruan yang paling membingungkan karena tidak ada
+# pesan kesalahan apa pun; peramban hanya tetap memanggil alamat yang lama.
+#
+# Karena itu nilainya diletakkan di `build.args`, BUKAN di `environment`.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Harus alamat publik final, bukan localhost: bundel ini dijalankan
+        # di peramban pengguna, yang tidak punya akses ke loopback VPS.
+        # WAJIB berakhiran /api/v1. app/lib/api.ts memakai nilai ini apa
+        # adanya sebagai baseUrl, lalu menempelkan path seperti /products
+        # di belakangnya. Tanpa akhiran itu setiap permintaan menjadi
+        # https://api.sikopdes.my.id/products dan menabrak 404.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?wajib diisi, mis. https://api.sikopdes.my.id/api/v1}
+    image: komit-web:latest
+    container_name: komit-web
+    restart: unless-stopped
+
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+
+    # 3100 di host supaya tidak bertabrakan dengan komit-api di 3000.
+    # Terikat ke loopback: Nginx di host yang menerbitkannya ke internet.
+    ports:
+      - "127.0.0.1:3100:3000"
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get({host:'127.0.0.1',port:3000,path:'/marketplace',timeout:4000},r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+    networks:
+      - komit
+
+networks:
+  komit:
+    driver: bridge

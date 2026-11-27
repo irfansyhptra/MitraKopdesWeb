@@ -1,0 +1,52 @@
+# Yang TIDAK boleh masuk konteks build.
+#
+# Lapisan image dapat dibaca siapa pun yang memegang image-nya, termasuk
+# berkas yang "dihapus" pada lapisan berikutnya. Karena itu rahasia tidak
+# boleh pernah ikut ter-copy sejak awal.
+
+# ── Rahasia ──
+.env
+.env.*
+!.env.*.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# ── Dependensi dan hasil build (dibangun ulang di dalam image) ──
+node_modules
+**/node_modules
+app/.next
+landing/.next
+landing/out
+.cache
+
+# ── Metadata Git ──
+.git
+.gitignore
+.github
+
+# ── Pengujian dan perkakas ──
+test
+**/*.test.ts
+**/*.test.tsx
+vitest.config.*
+eslint.config.*
+coverage
+scripts/audit-responsive.mjs
+
+# ── Berkas lokal ──
+*.log
+.DS_Store
+.vscode
+.idea
+
+# ── Konfigurasi platform lain ──
+vercel.json
+**/vercel.json
+.vercel
+
+# ── Dokumentasi ──
+README.md
+ROADMAP.md
+ENDPOINT_PARITY.md
